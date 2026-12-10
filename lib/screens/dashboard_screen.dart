@@ -44,7 +44,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _initialize() async {
-    await _db.seedIfEmpty();
     await _refresh();
     if (!mounted) return;
     setState(() => _ready = true);
@@ -72,14 +71,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (allow == true) {
       await _requestAndSync();
     } else if (mounted) {
-      setState(() => _status = 'Manual Mode • Local sample data');
+      setState(
+        () => _status = 'SMS access denied. Totals remain at KSH 0 until access is granted.',
+      );
     }
   }
 
   Future<void> _requestAndSync() async {
     if (!await _sms.requestPermission()) {
       if (mounted) {
-        _message('SMS access was not granted. Manual mode is active.');
+        setState(
+          () => _status = 'SMS access denied. Totals remain at KSH 0 until access is granted.',
+        );
+        _message('SMS access was not granted.');
       }
       return;
     }
@@ -107,11 +111,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _syncing = true);
     try {
       final messages = await _sms.scanInbox();
-      final hasMpesa = messages.any(
-        (message) =>
-            _parser.isMpesaMessage(message.address ?? '', message.body ?? ''),
-      );
-      if (hasMpesa) await _db.removeSamples();
       var added = 0;
       for (final message in messages) {
         final item = _parser.parse(
@@ -124,9 +123,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await _refresh();
       if (mounted) {
         setState(
-          () => _status = hasMpesa
-              ? 'Scanned local SMS • $added new expenses'
-              : 'No M-Pesa SMS found • Sample transactions shown',
+          () => _status = added > 0
+              ? 'Scanned SMS inbox • $added outgoing M-Pesa expenses added'
+              : 'No outgoing M-Pesa transactions found in SMS inbox.',
         );
       }
     } catch (_) {
@@ -266,7 +265,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const Padding(
               padding: EdgeInsets.all(24),
               child: Center(
-                child: Text('No outgoing transactions in this view'),
+                child: Text(
+                  'No outgoing M-Pesa transactions yet. Grant SMS access or tap Sync SMS to scan your messages.',
+                  textAlign: TextAlign.center,
+                ),
               ),
             )
           else
@@ -884,7 +886,7 @@ class _PermissionDialog extends StatelessWidget {
             const SizedBox(height: 4),
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Deny / Manual Mode'),
+              child: const Text('Deny / Skip'),
             ),
           ],
         ),
