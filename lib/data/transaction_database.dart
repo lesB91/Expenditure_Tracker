@@ -30,6 +30,21 @@ class TransactionDatabase {
       },
       onOpen: (db) async {
         await db.delete('expenses', where: "source = 'sample'");
+        await db.delete(
+          'expenses',
+          where: '''
+            source = ? AND
+            (lower(raw_message) LIKE '%m-shwari%' OR
+             lower(raw_message) LIKE '%mshwari%') AND
+            (lower(raw_message) LIKE '%from%' OR
+             lower(raw_message) LIKE '%withdraw%' OR
+             lower(raw_message) LIKE '%received%' OR
+             lower(raw_message) LIKE '%credit%' OR
+             lower(raw_message) LIKE '%credited%' OR
+             lower(raw_message) LIKE '%increased%')
+          ''',
+          whereArgs: ['sms'],
+        );
       },
     );
     return _database!;

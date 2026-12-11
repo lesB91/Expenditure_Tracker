@@ -42,6 +42,36 @@ void main() {
     }
   });
 
+  test('parses standard Buy Goods messages without till wording', () {
+    final item = parser.parse(
+      address: 'MPESA',
+      body: 'QAB12CD3EF Confirmed. KSHS1,250.00 paid to Naivas Supermarket 12. on 6/12/26 at 14:22. New M-PESA balance is Ksh5,000.00.',
+      occurredAt: date,
+    );
+    expect(item?.amount, 1250);
+    expect(item?.category, ExpenseCategory.buyGoods);
+    expect(item?.merchant, 'Naivas Supermarket 12');
+  });
+
+  test('classifies actual Paybill payments by their for-account wording', () {
+    final item = parser.parse(
+      address: 'MPESA',
+      body: 'QAB12CD3EF Confirmed. Ksh2,200 sent to KPLC for account 98765 on 6/12/26.',
+      occurredAt: date,
+    );
+    expect(item?.category, ExpenseCategory.paybill);
+    expect(item?.merchant, 'KPLC');
+  });
+
+  test('ignores M-Shwari withdrawals into M-Pesa', () {
+    final item = parser.parse(
+      address: 'MPESA',
+      body: 'QAB12CD3EF Confirmed. Ksh1,250 withdrawn from M-Shwari. New M-PESA balance is Ksh5,000.00.',
+      occurredAt: date,
+    );
+    expect(item, isNull);
+  });
+
   test('rejects incoming transfers, deposits and reversals', () {
     final messages = [
       'QAB12CD3EF You have received Ksh1,250 from John Kamau.',
